@@ -14,7 +14,7 @@ The shell hides it too. `KEY=$(cat key.txt)` drops trailing newlines, so the val
 
 ## What each client does
 
-Run on Node 26, Python 3.14 with requests 2.33, and curl 8.7 against a local server that compares the header byte for byte. `demo/run.sh` repeats it on your versions.
+Run on Node 26, Python 3.14 with requests 2.33, and curl 8.14 against a local server that compares the header byte for byte. `demo/run.sh` repeats it on your versions.
 
 | Client | value + `\n` | value + `\r\n` | value + one space |
 |---|---|---|---|
