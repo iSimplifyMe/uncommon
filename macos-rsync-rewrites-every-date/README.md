@@ -6,7 +6,7 @@ You run the same mirror command every hour:
 rsync -a src/ dst/
 ```
 
-Nothing changed at the source, so the run should only look. On a current Mac it also writes: it sets the dates of every file in the mirror again, one call per file. On a local disk you never notice. On a network share, or in an encrypted disk image on one, that is the whole cost of the pass.
+Nothing changed at the source, so the run should only look. On a current Mac it also writes: it sets the attributes of every file in the mirror again (dates, and with `-a` owner and mode). On a local disk you never notice. On a network share, or in an encrypted disk image on one, that is the whole cost of the pass.
 
 ## The trap
 
@@ -36,29 +36,29 @@ The same script on rsync 3.5.2 (Alpine Linux) prints 0, 0, 3 and 0. `RSYNC=/path
 
 ## The fix
 
-A dry run writes nothing and still knows what differs. So make two steps of it:
+A dry run writes nothing and still knows what differs. So make two steps of it. The idea, for files only:
 
 ```sh
-rsync -a -n --out-format='%n' src/ dst/ > list     # what differs, one path per line
-rsync -a --files-from=list src/ dst/                # copy that, and touch nothing else
+rsync -a -n -8 --out-format='%n' src/ dst/ | grep -v '/$' | sed 's#^#./#' > list
+rsync -a --files-from=list src/ dst/
 ```
 
-`quick-mirror.sh SRC DST` is that with the details that bit us:
+Use `quick-mirror.sh SRC DST` instead of those two lines. It is the same idea with the details that bit us:
 
-- a folder goes on the list **without its trailing slash**. With the slash, rsync also rewrites the dates of everything directly inside it;
+- the dry run needs `-8`. Without it a name with a curly quote, a long dash, an emoji or most non-Latin letters is printed as `\#ooo` codes, the line names nothing, and that file is never copied;
+- a folder goes on the list **without its trailing slash**. With the slash, rsync also rewrites the files directly inside it;
 - every path gets `./` in front, so a top-level name that starts with `#` or `;` is not read as a comment;
 - a folder that already exists in the mirror is listed only because its own date differs, and a list-driven run never sets that date. It is dropped from the list;
 - a listed file that is gone when the copy starts makes this rsync skip part of the list, so the script filters the list and copies again ([the folder next door](../macos-rsync-files-from-stops-at-a-missing-file/) has that trap on its own);
-- a scan that ends with exit 23 and nothing but `No such file or directory` lines is a good scan: files went away under it, and the list is whole for everything else.
+- a dangling link stays off the list: rsync follows a listed path, fails on it, and skips what sorts after it. The script says how many it left out;
+- a scan that ends with exit 23 and nothing but `No such file or directory` lines is a good scan: files went away under it, and the list is whole for everything else. Any other scan error (an unreadable folder, say) stops the script before it copies anything.
 
-Three things never appear on the list: a change of permissions only, a folder's own date, and a name with a line break in it (the dry run prints it as `\#012`). Run a plain `rsync -a` once a week for those, and accept that this one pass rewrites every date.
+Five things a list cannot carry: a change of permissions only, a folder's own date, a link whose target changed (the dry run does not list it), a dangling link, and a name with a line break in it (the dry run prints it as `\#012` even with `-8`). Run a plain `rsync -a` once a week for those, and accept that this one pass rewrites everything once.
 
 The script never deletes. If you need deletions, [that is its own trap on macOS](../macos-rsync-delete-with-backup-dir/).
 
 ## Why the usual advice misses it
 
-The usual advice is "install rsync 3 from Homebrew", which works where you can. The cause stays invisible otherwise: the run exits 0, prints nothing, and copies nothing. We found it by sampling the receiving process, which sat in `utimensat` a third of the time, and by reading the change time of a file nobody had touched.
-
-## One measured fact
+The usual advice is "install rsync 3 from Homebrew", which works where you can. The cause stays invisible otherwise: the run exits 0, prints nothing, and copies nothing. We found it by sampling the receiving process, which spent a third or more of its time setting attributes (`utimensat`, then `fchownat` and `fchmodat`), and by reading the change time of a file nobody had touched.
 
 A tree of 409,000 files, mirrored into an encrypted disk image on a NAS: a pass that copied nothing took 111 and 124 minutes. With the two steps the hourly pass takes 16 to 31 minutes, and nearly all of that is the scan: reading the mirror's file index off the NAS.

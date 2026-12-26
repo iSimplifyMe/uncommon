@@ -19,7 +19,7 @@ step "rsync -a again, nothing changed"       "$RSYNC" -a "$T/src/" "$T/dst/"
 step "the same as a dry run (-n)"            "$RSYNC" -a -n "$T/src/" "$T/dst/"
 for i in 1 2 3; do printf 'changed' > "$T/src/d/f$i.txt"; done
 two_step(){
-  "$RSYNC" -a -n --out-format='%n' "$T/src/" "$T/dst/" | grep -v '/$' | sed 's#^#./#' > "$T/list"
+  "$RSYNC" -a -n -8 --out-format='%n' "$T/src/" "$T/dst/" | grep -v '/$' | sed 's#^#./#' > "$T/list"
   "$RSYNC" -a --files-from="$T/list" "$T/src/" "$T/dst/"
 }
 step "3 files changed: dry run, then --files-from"  two_step

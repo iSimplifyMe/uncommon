@@ -18,11 +18,11 @@ echo
 run(){ # $1 = label, $2 = on|off, then extra rsync arguments
   local label="$1" pol="$2"; shift 2; local dst="$T/dst.$RANDOM"; mkdir "$dst"
   /usr/bin/python3 "$HERE/policy.py" "$pol" "$RSYNC" -a "$@" "$D/" "$dst/" 2> "$T/err"; local rc=$?
-  printf '%-44s exit %-3s arrived: %s\n' "$label" "$rc" "$(ls "$dst" | tr '\n' ' ')"
+  printf '%-44s exit %-3s copied: %s of 3 · z.txt copied: %s\n' "$label" "$rc" "$(ls "$dst" | wc -l | tr -d ' ')" "$([ -f "$dst/z.txt" ] && echo yes || echo no)"
   sed -e "s#$D/##g" -e 's/^/      /' "$T/err" | head -n 2
 }
 run "downloads refused (what a launchd job gets)" off
-find "$D" -flags +dataless -print -prune | sed "s#^$D##" > "$T/skip"
+find "$D" -flags +dataless -print -prune | cut -c$(( ${#D} + 1 ))- > "$T/skip"       # each path, anchored at the folder
 run "refused, iCloud-only files left out"  off --exclude-from="$T/skip"
 run "downloads allowed"                    on
 printf '   after that run, m.txt  blocks on disk: %s\n' "$(stat -f %b "$D/m.txt")"

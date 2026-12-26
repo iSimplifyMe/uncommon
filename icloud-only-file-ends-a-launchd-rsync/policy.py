@@ -4,6 +4,7 @@
 Run COMMAND with the download of iCloud-only ("dataless") files allowed (on) or refused (off).
 The setting is the process I/O policy IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES of setiopolicy_np(3);
 a new process inherits it from its parent, so it holds for everything COMMAND starts.
+Needs /usr/bin/python3, which comes with Apple's Command Line Tools (xcode-select --install).
 """
 import ctypes, os, sys
 
@@ -14,4 +15,7 @@ if value is None:
 libc = ctypes.CDLL(None, use_errno=True)
 if libc.setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, value) != 0:
     sys.exit("setiopolicy_np: " + os.strerror(ctypes.get_errno()))
-os.execvp(sys.argv[2], sys.argv[2:])
+try:
+    os.execvp(sys.argv[2], sys.argv[2:])
+except OSError as e:
+    sys.exit("policy.py: cannot run %s: %s" % (sys.argv[2], e.strerror))
